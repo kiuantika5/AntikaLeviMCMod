@@ -3,21 +3,24 @@ project(AntikaLeviMCMod LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 
 include(FetchContent)
 
-FetchContent_Declare(
-    preloader_android
-    GIT_REPOSITORY https://github.com/LiteLDev/preloader-android.git
-    GIT_TAG main
-)
-FetchContent_MakeAvailable(preloader_android)
+set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
 
-FetchContent_Declare(
-    json
-    URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
-)
-FetchContent_MakeAvailable(json)
+if(NOT TARGET nlohmann_json)
+    FetchContent_Declare(
+        json
+        URL https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    )
+    FetchContent_MakeAvailable(json)
+endif()
+
+if(NOT TARGET nlohmann_json::nlohmann_json AND TARGET nlohmann_json)
+    add_library(nlohmann_json::nlohmann_json ALIAS nlohmann_json)
+endif()
 
 FetchContent_Declare(
     imgui
@@ -54,5 +57,4 @@ target_link_libraries(AntikaLeviMCMod PRIVATE
     ${GLES_LIB}
     ${ANDROID_LIB}
     nlohmann_json::nlohmann_json
-    preloader
 )
