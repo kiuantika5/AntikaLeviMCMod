@@ -5,7 +5,9 @@
 #include <android/log.h>
 #include <EGL/egl.h>
 #include <dlfcn.h>
+#include <jni.h>
 #include <nlohmann/json.hpp>
+#include <shadowhook.h>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -21,7 +23,6 @@ using json = nlohmann::json;
 
 static const std::string kConfigPath = "/storage/emulated/0/games/com.mojang/mods/AntikaLeviMCMod/config/config.json";
 
-// Replace 0x0 with the verified arm64-v8a offsets inside libminecraftpe.so for your Minecraft version.
 static constexpr uintptr_t kGetMaxLevelOffset = 0x0;
 static constexpr uintptr_t kBlockUseOffset = 0x0;
 
@@ -32,6 +33,9 @@ using AInputQueueGetEventFn = int32_t (*)(AInputQueue* queue, AInputEvent** outE
 
 EglSwapBuffersFn gOrigEglSwapBuffers = nullptr;
 AInputQueueGetEventFn gOrigAInputQueueGetEvent = nullptr;
+
+void* gEglSwapStub = nullptr;
+void* gInputQueueStub = nullptr;
 
 uintptr_t getLibraryBaseAddress(const char* libName) {
     FILE* fp = std::fopen("/proc/self/maps", "r");
@@ -83,6 +87,8 @@ void saveConfigFile(const std::string& path, const ModConfig& cfg) {
 }
 
 EGLBoolean hookedEglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
+    SHADOWHOOK_STACK_SCOPE();
+
     auto& mod = MyMod::instance();
     auto& menu = ModMenu::instance();
 
@@ -108,6 +114,8 @@ EGLBoolean hookedEglSwapBuffers(EGLDisplay dpy, EGLSurface surface) {
 }
 
 int32_t hookedAInputQueueGetEvent(AInputQueue* queue, AInputEvent** outEvent) {
+    SHADOWHOOK_STACK_SCOPE();
+
     if (!gOrigAInputQueueGetEvent) {
         return -1;
     }
@@ -125,22 +133,34 @@ int32_t hookedAInputQueueGetEvent(AInputQueue* queue, AInputEvent** outEvent) {
 }
 
 void installSystemHooks() {
-    void* eglHandle = dlopen("libEGL.so", RTLD_NOW);
-    if (eglHandle) {
-        auto sym = reinterpret_cast<EglSwapBuffersFn>(dlsym(eglHandle, "eglSwapBuffers"));
-        if (sym) {
-            gOrigEglSwapBuffers = sym;
-            LOGI("Resolved eglSwapBuffers at %p", reinterpret_cast<void*>(sym));
-        }
+    int initRet = shadowhook_init(SHADOWHOOK_MODE_SHARED, false);
+    if (initRet != 0) {
+        LOGE("shadowhook_init failed: %s", shadowhook_to_errmsg(initRet));
+        return;
     }
 
-    void* androidHandle = dlopen("libandroid.so", RTLD_NOW);
-    if (androidHandle) {
-        auto sym = reinterpret_cast<AInputQueueGetEventFn>(dlsym(androidHandle, "AInputQueue_getEvent"));
-        if (sym) {
-            gOrigAInputQueueGetEvent = sym;
-            LOGI("Resolved AInputQueue_getEvent at %p", reinterpret_cast<void*>(sym));
-        }
+    gEglSwapStub = shadowhook_hook_sym_name(
+        "libEGL.so",
+        "eglSwapBuffers",
+        reinterpret_cast<void*>(&hookedEglSwapBuffers),
+        reinterpret_cast<void**>(&gOrigEglSwapBuffers)
+    );
+    if (gEglSwapStub) {
+        LOGI("ShadowHook installed eglSwapBuffers hook successfully");
+    } else {
+        LOGE("Failed to hook eglSwapBuffers: %s", shadowhook_to_errmsg(shadowhook_get_errno()));
+    }
+
+    gInputQueueStub = shadowhook_hook_sym_name(
+        "libandroid.so",
+        "AInputQueue_getEvent",
+        reinterpret_cast<void*>(&hookedAInputQueueGetEvent),
+        reinterpret_cast<void**>(&gOrigAInputQueueGetEvent)
+    );
+    if (gInputQueueStub) {
+        LOGI("ShadowHook installed AInputQueue_getEvent hook successfully");
+    } else {
+        LOGE("Failed to hook AInputQueue_getEvent: %s", shadowhook_to_errmsg(shadowhook_get_errno()));
     }
 }
 
@@ -218,7 +238,7 @@ bool MyMod::enable() {
 
     if (mConfig.webDisplay.enabled) {
         if (kBlockUseOffset == 0) {
-            LOGI("WebDisplay enabled on %s; set kBlockUseOffset to hook dark block interactions",
+            LOGI("WebDisplay enabled on %s; set kBlockUseOffset to hook block interactions",
                  mConfig.webDisplay.targetBlock.c_str());
         } else {
             LOGI("WebDisplay block interact hook target=0x%zx", static_cast<size_t>(base + kBlockUseOffset));
@@ -228,10 +248,26 @@ bool MyMod::enable() {
     return true;
 }
 
-bool MyMod::disable() { return true; }
+bool MyMod::disable() {
+    if (gEglSwapStub) {
+        shadowhook_unhook(gEglSwapStub);
+        gEglSwapStub = nullptr;
+    }
+    if (gInputQueueStub) {
+        shadowhook_unhook(gInputQueueStub);
+        gInputQueueStub = nullptr;
+    }
+    return true;
+}
+
 bool MyMod::unload() { return true; }
 
 extern "C" {
+    JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
+        WebDisplay::setJavaVM(vm);
+        return JNI_VERSION_1_6;
+    }
+
     __attribute__((visibility("default"))) void mod_load() { MyMod::instance().load(); }
     __attribute__((visibility("default"))) void mod_enable() { MyMod::instance().enable(); }
     __attribute__((visibility("default"))) void mod_disable() { MyMod::instance().disable(); }

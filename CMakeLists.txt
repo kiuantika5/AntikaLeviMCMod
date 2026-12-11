@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(AntikaLeviMCMod LANGUAGES CXX)
+project(AntikaLeviMCMod LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -29,6 +29,17 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
+FetchContent_Declare(
+    shadowhook
+    GIT_REPOSITORY https://github.com/bytedance/android-inline-hook.git
+    GIT_TAG main
+)
+FetchContent_GetProperties(shadowhook)
+if(NOT shadowhook_POPULATED)
+    FetchContent_Populate(shadowhook)
+    add_subdirectory(${shadowhook_SOURCE_DIR}/shadowhook/src/main/cpp ${shadowhook_BINARY_DIR})
+endif()
+
 find_library(LOG_LIB log)
 find_library(EGL_LIB EGL)
 find_library(GLES_LIB GLESv3)
@@ -57,4 +68,5 @@ target_link_libraries(AntikaLeviMCMod PRIVATE
     ${GLES_LIB}
     ${ANDROID_LIB}
     nlohmann_json::nlohmann_json
+    shadowhook
 )
