@@ -238,7 +238,7 @@ void WebDisplay::openWebViewJni(const std::string& url) {
         jmethodID myLooperMid = env->GetStaticMethodID(looperCls, "myLooper", "()Landroid/os/Looper;");
         jmethodID prepareMid = env->GetStaticMethodID(looperCls, "prepare", "()V");
         if (myLooperMid && prepareMid && !env->CallStaticObjectMethod(looperCls, myLooperMid)) {
-            env->CallStaticMethod(looperCls, prepareMid);
+            env->CallStaticVoidMethod(looperCls, prepareMid);
         }
         env->ExceptionClear();
     }
