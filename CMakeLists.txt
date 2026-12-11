@@ -47,6 +47,9 @@ if(TARGET shadowhook)
         -Wno-declaration-after-statement
         -Wno-unsafe-buffer-usage
     )
+    target_link_options(shadowhook PRIVATE
+        -Wl,--undefined-version
+    )
 endif()
 
 find_library(LOG_LIB log)
@@ -69,6 +72,7 @@ target_include_directories(AntikaLeviMCMod PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${imgui_SOURCE_DIR}
     ${imgui_SOURCE_DIR}/backends
+    ${shadowhook_SOURCE_DIR}/shadowhook/src/main/cpp/include
 )
 
 target_link_libraries(AntikaLeviMCMod PRIVATE
