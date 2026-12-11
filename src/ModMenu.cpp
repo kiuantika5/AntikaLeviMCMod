@@ -1,4 +1,5 @@
 #include "ModMenu.h"
+#include "WebDisplay.h"
 #include <imgui.h>
 #include <imgui_impl_opengl3.h>
 #include <cstring>
@@ -70,9 +71,9 @@ void ModMenu::render(ModConfig& config, bool& configDirty) {
     ImGui::NewFrame();
 
     ImGui::SetNextWindowPos(ImVec2(40.0f, 120.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(520.0f, 560.0f), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(540.0f, 660.0f), ImGuiCond_FirstUseEver);
 
-    if (ImGui::Begin("AntikaLeviMCMod (Drag Me)", &mMenuOpen, ImGuiWindowFlags_NoSavedSettings)) {
+    if (ImGui::Begin("Antika Menu (Drag Me)", &mMenuOpen, ImGuiWindowFlags_NoSavedSettings)) {
         ImGui::TextColored(ImVec4(0.4f, 0.9f, 0.6f, 1.0f), "Enchantment Limits");
         ImGui::Separator();
 
@@ -87,14 +88,15 @@ void ModMenu::render(ModConfig& config, bool& configDirty) {
         }
 
         ImGui::Spacing();
-        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "WebDisplay TV (Dark Blocks)");
+        ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "4x4 Oak Planks / WebDisplay");
         ImGui::Separator();
 
-        if (ImGui::Checkbox("Turn On WebDisplay TV", &config.webDisplay.enabled)) {
+        if (ImGui::Checkbox("Turn On WebDisplay", &config.webDisplay.enabled)) {
             configDirty = true;
         }
 
-        const char* darkBlocks[] = {
+        const char* blockTargets[] = {
+            "minecraft:oak_planks",
             "minecraft:black_concrete",
             "minecraft:black_wool",
             "minecraft:obsidian",
@@ -102,22 +104,23 @@ void ModMenu::render(ModConfig& config, bool& configDirty) {
             "minecraft:coal_block"
         };
         static int selectedBlock = 0;
-        if (ImGui::Combo("Target Dark Block", &selectedBlock, darkBlocks, IM_ARRAYSIZE(darkBlocks))) {
-            config.webDisplay.targetBlock = darkBlocks[selectedBlock];
+        if (ImGui::Combo("Attach Block (4x4)", &selectedBlock, blockTargets, IM_ARRAYSIZE(blockTargets))) {
+            config.webDisplay.targetBlock = blockTargets[selectedBlock];
             configDirty = true;
         }
 
         static char urlBuf[256] = "https://www.youtube.com";
-        if (ImGui::InputText("TV URL", urlBuf, sizeof(urlBuf))) {
+        if (ImGui::InputText("Display URL", urlBuf, sizeof(urlBuf))) {
             config.webDisplay.defaultUrl = urlBuf;
             configDirty = true;
         }
 
-        if (ImGui::SliderInt("Max Width (Blocks)", &config.webDisplay.maxScreenWidth, 1, 32)) {
-            configDirty = true;
+        if (ImGui::Button("Attach Antika Menu (4x4 Oak Planks)", ImVec2(-1.0f, 52.0f))) {
+            WebDisplay::instance().checkAndActivateOakGrid4x4({0, 64, 0}, "minecraft:oak_planks");
         }
-        if (ImGui::SliderInt("Max Height (Blocks)", &config.webDisplay.maxScreenHeight, 1, 18)) {
-            configDirty = true;
+
+        if (ImGui::Button("Hide Display", ImVec2(-1.0f, 48.0f))) {
+            WebDisplay::instance().closeWebViewJni();
         }
 
         ImGui::Spacing();
