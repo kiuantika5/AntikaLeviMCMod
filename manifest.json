@@ -3,6 +3,6 @@
   "entry": "libAntikaLeviMCMod.so",
   "version": "1.0.0",
   "type": "native",
-  "description": "My first Android LeviMC mod.",
+  "description": "AntikaLeviMCMod with draggable ImGui menu, enchant limit config/hooks, and WebDisplay TV on dark blocks.",
   "author": "kiuantika5"
 }
