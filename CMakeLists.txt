@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(AntikaLeviMCMod LANGUAGES C CXX)
 
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
@@ -38,6 +39,14 @@ FetchContent_GetProperties(shadowhook)
 if(NOT shadowhook_POPULATED)
     FetchContent_Populate(shadowhook)
     add_subdirectory(${shadowhook_SOURCE_DIR}/shadowhook/src/main/cpp ${shadowhook_BINARY_DIR})
+endif()
+
+if(TARGET shadowhook)
+    target_compile_options(shadowhook PRIVATE
+        -Wno-error
+        -Wno-declaration-after-statement
+        -Wno-unsafe-buffer-usage
+    )
 endif()
 
 find_library(LOG_LIB log)
