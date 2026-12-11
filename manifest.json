@@ -1,0 +1,8 @@
+{
+  "name": "AntikaLeviMCMod",
+  "entry": "libAntikaLeviMCMod.so",
+  "version": "1.0.0",
+  "type": "native",
+  "description": "My first Android LeviMC mod.",
+  "author": "kiuantika5"
+}
